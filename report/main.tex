@@ -1,0 +1,222 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{graphicx}
+\usepackage{stfloats}
+\usepackage{xeCJK}
+\usepackage[hidelinks]{hyperref}
+\IfFontExistsTF{SimSun}{%
+  \setCJKmainfont[BoldFont=SimHei]{SimSun}
+  \setCJKsansfont{SimHei}
+}{%
+  \setCJKmainfont[BoldFont=FandolSong-Bold.otf]{FandolSong-Regular.otf}
+  \setCJKsansfont{FandolHei-Regular.otf}
+}
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\IEEEkeywordsname}{关键词}
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+\renewcommand{\refname}{参考文献}
+\graphicspath{{figures/}}
+\hypersetup{pdftitle={采样混叠对图像超分辨率的影响},pdfsubject={现代信号处理课程期末项目}}
+\newcommand{\paperdoi}[1]{doi: \href{https://doi.org/#1}{\nolinkurl{#1}}.}
+\input{metadata.tex}
+
+\title{采样混叠对图像超分辨率的影响\\
+\large 基于三种降质的受控实验}
+\author{\IEEEauthorblockN{现代信号处理期末项目\quad 第 \GroupNumber{} 组}
+\IEEEauthorblockA{小组成员：\TeamMembers\qquad 贡献比例：\Contributions\\
+GitHub 仓库：\GitHubRepository}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+四倍下采样会使高分辨率图像中超出低分辨率奈奎斯特频率的成分折入可见频带，改变超分辨率网络的输入。本文固定 $\times4$ SRResNet 的架构、训练数据和优化预算，对比双三次、Kaiser 低通和高斯预滤波三种降质。三组模型分别用双三次、Kaiser 和等概率混合降质训练，各更新 18\,000 步。对 BSDS500 的 200 张测试图进行交叉评测，并用单频正弦扫描量化混叠。水平方向的带外均方根增益分别为 0.789626、0.000145 和 0.318481。Kaiser 专用模型在匹配条件下达到 25.037\,dB，换用双三次低分辨率输入后降至 10.276\,dB，并出现过强对比度和条纹伪影。混合模型在三种条件下均超过双三次上采样基线，最小增益为 0.418\,dB，代价是在双三次和 Kaiser 条件下分别落后于相应专用模型 0.279 和 0.471\,dB。
+\end{abstract}
+
+\begin{IEEEkeywords}
+采样混叠，单图像超分辨率，抗混叠滤波，降质失配，降质增强
+\end{IEEEkeywords}
+
+\section{引言}
+
+单图像超分辨率根据低分辨率（LR）图像估计高分辨率（HR）图像。降质方式决定哪些频率被保留，以及哪些高频在抽取后与低频叠加。抽取前的低通滤波可以降低混叠，也会改变通带边缘的细节\cite{oppenheim}。基于残差网络的超分辨率方法可以学习特定训练数据的 LR 到 HR 映射\cite{ledig}，因此需要检验这种映射在输入降质变化后能否保持有效。
+
+本文用同一批 HR 图像和对齐的采样位置比较三种降质。实验回答四个问题：不同降质保留多少带外成分，只改变降质会怎样影响插值基线，专用模型的跨降质失配是否对称，以及混合降质训练能否提高跨条件表现。证据来自受控正弦波、完整的交叉评测矩阵，以及自然图像的局部重建与误差频谱。
+
+\section{降质与混叠度量}
+
+\subsection{三种降质及采样对齐}
+
+设 $X$ 为 HR 图像，$D_d(X)$ 为降质 $d$ 生成的 LR。三种算子在图像内部均可理解为先以相应等效核滤波，再按四倍网格抽取。
+
+\begin{itemize}
+\item \textbf{双三次（Bicubic）}使用 PyTorch 的双三次插值降采样，关闭专用抗混叠滤波（\texttt{antialias=False}）。
+\item \textbf{Kaiser}使用 145 抽头的 Kaiser 窗有限脉冲响应低通滤波器，横向和纵向分别滤波，设计阻带衰减为 60\,dB\cite{kaisersch}，采用四点三次插值校正采样相位。
+\item \textbf{高斯（Gauss）}首先用标准差为 1 个 HR 像素的 $7\times7$ 高斯核模糊，再用与双三次组相同的插值降采样。
+\end{itemize}
+
+双三次使用 \texttt{align\_corners=False}，沿任一维第 $j$ 个 LR 像素映射至 HR 坐标 $4j+1.5$。Kaiser 组先低通，再用 $(-1,9,9,-1)/16$ 的四点权重在内部对齐该位置。高斯组与双三次组使用相同的采样坐标。这样可以在比较中控制采样位置，避免把相位偏移混入核响应差异。
+
+\subsection{单频正弦扫描}
+
+四倍抽取时，LR 的奈奎斯特频率换算为 HR 坐标是 $1/(2\cdot4)=0.125$ 周期/HR 像素。对于沿任一坐标轴的 HR 单频 $f$，在 LR 网格中观测到的折叠频率为
+\begin{equation}
+f_{\mathrm{LR}}=\left|4f-\operatorname{round}(4f)\right|,
+\label{eq:fold}
+\end{equation}
+单位为周期/LR 像素。滤波后带外振幅越大，抽取后折叠成分也越强。
+
+在 $512\times512$ 图像上，沿水平和垂直方向分别扫描 $f=k/512$（$k=1,\ldots,255$）。输入为直流背景 $b=0.5$ 叠加振幅为 0.25 的正弦波，各频点取相位 $0,\pi/2,\pi,3\pi/2$。对实际降质算子的输出剔除 LR 四周各 24 个像素，以减少边界影响。将输出相对背景的 RMS 除以输入交流分量的 RMS，并对四个相位取平均：
+\begin{equation}
+G_d(f)=\frac{1}{4}\sum_{\phi}
+\frac{\operatorname{RMS}\!\left(D_d(X_{f,\phi})_{\mathrm{int}}-b\right)}
+     {\operatorname{RMS}\!\left(X_{f,\phi}-b\right)}.
+\label{eq:rms}
+\end{equation}
+固定背景参照保留了折叠至直流的成分。带外总量为 $f>0.125$ 的 $G_d(f)$ 的均方根。此量以等权单频输入比较算子，自然图像的实际混叠还取决于输入频谱。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.85\textwidth]{alias_response.pdf}
+\caption{实际降质算子对水平和垂直单频输入的响应。纵轴为 $20\log_{10}G_d(f)$，灰色区域为四倍抽取的带外频率。}
+\label{fig:alias}
+\end{figure*}
+
+\begin{table*}[!t]
+\caption{BSDS500 测试集 $\times4$ 交叉评测。单元格为 PSNR（{\upshape dB}）/SSIM，粗体标记每列的最高值。}
+\label{tab:matrix}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+重建方法 & Bicubic LR & Kaiser LR & Gauss LR\\
+\midrule
+Bicubic 上采样 & 22.498 / 0.6575 & 23.868 / 0.6523 & 23.874 / 0.6751\\
+SR-Bicubic & \textbf{23.492 / 0.6913} & 23.909 / 0.6522 & 24.153 / 0.6833\\
+SR-Kaiser & 10.276 / 0.1405 & \textbf{25.037 / 0.7124} & 12.544 / 0.2172\\
+SR-Mix & 23.212 / 0.6822 & 24.566 / 0.6890 & \textbf{24.291 / 0.6900}\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{训练与评测协议}
+
+\subsection{数据、网络和训练}
+
+DIV2K 的 800 张训练图用于取样，100 张验证图用于选择权重\cite{div2k}。每张训练图裁 40 个 $192\times192$ RGB patch，共 32\,000 个。训练允许随机水平翻转和垂直翻转。BSDS500 的 200 张测试图仅用于最终交叉评测与结果解释\cite{bsds}。
+
+三组使用同一个 $\times4$ SRResNet 实现，包括 16 个残差块、64 个特征通道和两次 $\times2$ PixelShuffle。各组共用 patch、逐轮数据顺序与增强，初始化种子均为 0。预跑后固定批大小为 64。每组使用 FP32、L1 重建损失、Adam\cite{adam}、梯度范数上限 5，以及从 $2\times10^{-4}$ 降至 $10^{-5}$ 的余弦退火，共 36 轮、每轮 500 步。混合组每批等概率抽取一种降质，使用独立随机序列。实际抽取双三次、Kaiser 和高斯各 5\,999、5\,992、6\,009 批。
+
+每轮在全部 100 张验证图上计算指标。双三次和 Kaiser 专用模型各用匹配降质的验证 PSNR 选最佳权重，混合组固定用双三次验证 PSNR。同分时保留较早权重。SR-Bicubic、SR-Kaiser 和 SR-Mix 分别选中第 36、36 和 31 轮，验证 PSNR 分别为 25.205、26.808 和 24.909\,dB。验证分数用于本组内部选权重，方法间的比较统一使用测试矩阵。
+
+\subsection{交叉评测与频谱分析}
+
+对各图中心裁剪 $256\times256$ 的 HR 区域，再生成三种 LR。每种 LR 分别输入双三次上采样基线和三个 SR 模型。将重建约束在 $[0,1]$ 后，在亮度 $Y$ 通道四周裁去 4 个 HR 像素，逐图计算 PSNR 与 SSIM\cite{ssim}，再对 200 张图等权平均。同一测试列中的四种重建方法使用相同的 LR 输入。设该列基线 PSNR 为 $P_{0,d}$，模型 $m$ 的基线增益为
+\begin{equation}
+\Delta_{m,d}=P_{m,d}-P_{0,d}.
+\label{eq:gain}
+\end{equation}
+
+对裁边后的浮点 $Y$ 通道，分别将 HR、重建及二者之差去均值并乘二维 Hann 窗，再对二维傅里叶功率按窗口能量归一化。四倍降采样在二维频率平面中的无折叠区域满足 $\max(|f_x|,|f_y|)\leq 0.125$。统计方形区域以外的误差功率，并计算重建亮度标准差与 HR 标准差之比。
+
+\section{结果与讨论}
+
+\subsection{单频响应与插值基线}
+
+图~\ref{fig:alias} 表明两轴响应基本一致。水平带外 RMS 增益从大到小为双三次（0.789626）、高斯（0.318481）和 Kaiser（0.000145）。例如，$f=0.1875$ 周期/HR 像素时，三种算子的折叠峰均出现在式~\eqref{eq:fold} 给出的 0.25 周期/LR 像素处，测得的水平增益分别约为 1.024、0.512 和 $9.55\times10^{-5}$。三种算子均通过了中央区常量保持和低频响应检查。Kaiser 在此配置下抑制混叠最强，同时在接近截止频率时也会更早削弱信号。
+
+表~\ref{tab:matrix} 第一行固定了双三次上采样。双三次 LR 的结果为 22.498\,dB，Kaiser 与高斯 LR 分别为 23.868 与 23.874\,dB。仅改变降质就给插值基线带来 1.375\,dB 的变化。后两者的 PSNR 只相差约 0.006\,dB，但 SSIM 相差约 0.023，说明失真程度还需要结合指标类型与视觉特征判断。
+
+\subsection{专用模型的失配不对称}
+
+匹配时，SR-Bicubic 在双三次列增加 0.994\,dB，SR-Kaiser 在 Kaiser 列增加 1.169\,dB。用同一测试列上的匹配模型作参照，双三次训练转到 Kaiser 测试下降 1.128\,dB，反向下降 13.216\,dB。两方向相差 12.088\,dB。列内对照可以区分失配损失和不同 LR 本身的难度。
+
+SR-Bicubic 在 Kaiser 列相对基线仅增加 0.041\,dB，SSIM 基本持平，在高斯列则增加 0.280\,dB。SR-Kaiser 在双三次和高斯列分别低于本列基线 12.222 和 11.329\,dB，且两列中均无单张测试图的 PSNR 超过基线。匹配降质上的收益未能转化为跨条件稳健性。
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.90\textwidth]{examples_bicubic.pdf}
+\caption{双三次 LR 条件下的中心 $128\times128$ 对照。三行从上至下为 SR-Mix 相对基线的 PSNR 增益最小、上中位及最大的图像。LR 用最近邻放大，所有方法展示同一位置。}
+\label{fig:examples}
+\end{figure*}
+
+\begin{figure*}[!b]
+\centering
+\includegraphics[width=0.90\textwidth]{spectrum_bicubic.pdf}
+\caption{双三次 LR 条件下 \texttt{388006.jpg} 的二维亮度功率谱。上排为 HR 与各方法的信号功率，下排为相对 HR 的误差功率。各子图共用频率坐标和颜色范围。}
+\label{fig:spectrum}
+\end{figure*}
+
+\subsection{混合训练的收益和代价}
+
+SR-Mix 在双三次、Kaiser 和高斯三列的 PSNR 增益分别为 0.714、0.698 和 0.418\,dB，SSIM 对基线的提升分别为 0.0247、0.0367 和 0.0148。逐图统计中，三列分别有 199、200 和 193 张图的 PSNR 高于基线。相对单降质模型中表现最稳健的 SR-Bicubic，SR-Mix 的三列平均增益从 0.438 增至 0.610\,dB，最小列增益从 0.041 增至 0.418\,dB。若按绝对 PSNR 比较最低列，SR-Mix 为 23.212\,dB，SR-Bicubic 为 23.492\,dB。相对基线的最小改善与最低绝对分数是不同的评价口径。
+
+混合训练也有代价。SR-Mix 在双三次和 Kaiser 匹配列分别比相应专用模型低 0.279 和 0.471\,dB。本实验按课程规定用双三次验证 PSNR 选择混合模型的权重，该选择可能偏向双三次条件。若优化目标是应对未知降质，可在验证集上事先指定各降质的平均或最差 PSNR 作为选模准则，评估时保持测试集独立。
+
+\subsection{异常重建的空间与频域证据}
+
+图~\ref{fig:examples} 中，SR-Kaiser 在双三次 LR 上出现重复条纹、棋盘状过亮区域和纹理扭曲。三个例子依照混合组的增益排序选择，同分按文件名排序。这一规则独立于对 SR-Kaiser 失配严重程度的排序。例如在 \texttt{6046.jpg} 上，双三次基线、SR-Kaiser 与 SR-Mix 的 PSNR 依次为 21.218、9.185 和 21.925\,dB。
+
+图~\ref{fig:spectrum} 展示 \texttt{388006.jpg} 的二维频谱，SR-Kaiser 的重建与误差包含明显的规则频率成分。对全测试集统计，双三次 LR 上 SR-Kaiser 的平均亮度标准差比为 1.774，基线为 0.969。方形奈奎斯特区域以外的平均误差功率为 $3.602\times10^{-2}$，约是基线 $4.894\times10^{-3}$ 的 7.36 倍。Kaiser LR 匹配时，同一模型的标准差比为 0.944，带外误差功率为 $4.519\times10^{-3}$。
+
+\begin{table}[!t]
+\caption{{\upshape SR-Kaiser} 的对比度和带外误差诊断，200 张图均值}
+\label{tab:diagnostics}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+测试 LR & 标准差比 & 误差功率 & 基线误差功率\\
+\midrule
+Bicubic & 1.774 & $3.602\times10^{-2}$ & $4.894\times10^{-3}$\\
+Kaiser & 0.944 & $4.519\times10^{-3}$ & $5.297\times10^{-3}$\\
+Gauss & 1.517 & $2.291\times10^{-2}$ & $4.929\times10^{-3}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+表~\ref{tab:diagnostics} 显示，高斯 LR 的对比度放大及带外误差低于双三次 LR，但仍明显高于匹配条件，与图~\ref{fig:alias} 中高斯的带外响应处于两者之间一致。对比度和频谱统计描述的是输出失真，PSNR 给出整体拟合程度，两类证据表明失配会同时影响亮度变化和空间结构。
+
+这些现象与训练和测试的频谱差异一致。Kaiser 训练输入的折叠分量很弱，测试时更强的带外泄漏会折入 LR 低频。针对干净 LR 学到的重建规则遇到这种输入后，可能将折叠纹理解释成真实低频结构，继而生成过强的高频响应。单频扫描验证了输入端的折叠机制，重建频谱与对比度统计显示了失配的后果。现有结果未单独分离通带模糊差异与网络学习先验的作用。
+
+\section{结论、适用范围与复现}
+
+在本实验中，带外泄漏由 Kaiser、高斯到双三次递增。两种专用模型在匹配条件均有收益，Kaiser 模型遇到未匹配降质时出现严重退化，证据包括逐图 PSNR、对比度、误差谱与规则伪影。混合训练保留了三种条件下相对插值基线的正增益，缓解了 Kaiser 专用模型的失配退化，同时承担一定的匹配性能损失。
+
+\subsection{结论的适用范围}
+
+本实验固定 $\times4$、一个随机种子与三类合成降质。200 张配对测试图用于描述不同输入条件下的逐图变化，无法估计跨训练种子的波动。低于 0.1\,dB 的差距仅作描述。单频扫描沿两条坐标轴进行，二维真实纹理的方向、边界及频谱分布可能改变混叠程度。实际成像中的噪声、压缩和空间变化模糊也不在本次协议内。
+
+\newpage
+\begin{samepage}
+\subsection{复现实验}
+
+实验在 NVIDIA RTX 4060 上运行，使用 Python 3.14.7、PyTorch 2.15.0+cu132 和 CUDA 13.2，完整依赖与数据路径记录在项目 \texttt{README.md}。在配置好的 Conda 环境中运行 \texttt{run\_experiment.py}，即可按固定设置生成 patch、训练三组模型并执行正式评测。
+\par
+\end{samepage}
+
+复用已有实验权重时，保留各组的 \texttt{best.pt}、\texttt{args.json} 和 \texttt{log.jsonl}，使用 \texttt{eval\_sr.py} 依次评测双三次、Kaiser 和高斯三种降质，每次加载全部三组权重。该脚本保存两套数据划分的汇总及逐图结果，正文矩阵只读取测试集。
+
+运行 \texttt{analyze\_sr.py} 可以从评测数据与权重生成表~\ref{tab:matrix} 的 CSV、自然图像统计和图~\ref{fig:alias} 至图~\ref{fig:spectrum} 的对照。仅复现单频实验时，可增加 \texttt{--alias-only} 参数，仅需 CPU 与三种降质算子。图表均来自运行产生的数据，逐图结果可追溯到测试文件名。
+
+\begin{thebibliography}{00}
+\bibitem{oppenheim}
+A. V. Oppenheim and R. W. Schafer, \emph{Discrete-Time Signal Processing}, 3rd ed. Pearson, 2010.
+\bibitem{ledig}
+C. Ledig \emph{et al.}, ``Photo-realistic single image super-resolution using a generative adversarial network,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2017, pp. 105--114. \paperdoi{10.1109/CVPR.2017.19}
+\bibitem{kaisersch}
+J. F. Kaiser and R. W. Schafer, ``On the use of the $I_0$-sinh window for spectrum analysis,'' \emph{IEEE Trans. Acoust., Speech, Signal Process.}, vol. 28, no. 1, pp. 105--107, 1980. \paperdoi{10.1109/TASSP.1980.1163349}
+\bibitem{div2k}
+E. Agustsson and R. Timofte, ``NTIRE 2017 challenge on single image super-resolution: Dataset and study,'' in \emph{Proc. IEEE Conf. Comput. Vis. Pattern Recognit. Workshops (CVPRW)}, 2017, pp. 1122--1131. \paperdoi{10.1109/CVPRW.2017.150}
+\bibitem{bsds}
+P. Arbeláez, M. Maire, C. Fowlkes, and J. Malik, ``Contour detection and hierarchical image segmentation,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 33, no. 5, pp. 898--916, 2011. \paperdoi{10.1109/TPAMI.2010.161}
+\bibitem{adam}
+D. P. Kingma and J. Ba, ``Adam: A method for stochastic optimization,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2015. \href{https://arxiv.org/abs/1412.6980}{arXiv:1412.6980}.
+\bibitem{ssim}
+Z. Wang, A. C. Bovik, H. R. Sheikh, and E. P. Simoncelli, ``Image quality assessment: From error visibility to structural similarity,'' \emph{IEEE Trans. Image Process.}, vol. 13, no. 4, pp. 600--612, 2004. \paperdoi{10.1109/TIP.2003.819861}
+\end{thebibliography}
+\end{document}

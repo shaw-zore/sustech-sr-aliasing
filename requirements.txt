@@ -1,0 +1,7 @@
+# 请先按本机 CUDA 版本参考 PyTorch 官网或 README 安装 torch，再执行 pip install -r requirements.txt。
+# 正式实验实测版本：Python 3.14.7, torch==2.15.0+cu132, scipy==1.18.1, pillow==13.0.0, numpy==2.5.4, matplotlib==3.11.2
+torch>=2.0
+scipy>=1.10
+pillow>=10.0
+numpy>=1.24
+matplotlib>=3.7

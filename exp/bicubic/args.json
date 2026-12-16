@@ -1,0 +1,27 @@
+{
+  "exp": "bicubic",
+  "degrade": "bicubic",
+  "npy": "exp/patches_192.npy",
+  "val_dir": "data/DIV2K_valid_HR",
+  "scale": 4,
+  "eval_crop": 256,
+  "patch_crop": 0,
+  "batch": 64,
+  "lr": 0.0002,
+  "epochs": 36,
+  "steps_per_epoch": 500,
+  "workers": 0,
+  "gpu": 0,
+  "seed": 0,
+  "dtype": "FP32",
+  "layout": "channels_last",
+  "validation_degrade": "bicubic",
+  "validation_images": 100,
+  "patch_shape": [
+    192,
+    192,
+    3
+  ],
+  "steps_total": 18000,
+  "samples_total": 1152000
+}

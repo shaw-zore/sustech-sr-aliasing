@@ -1,0 +1,18 @@
+{
+  "steps": [
+    3,
+    6
+  ],
+  "matched": [
+    "step",
+    "lr",
+    "next_lr",
+    "loss",
+    "val_psnr",
+    "val_ssim",
+    "degrade_counts",
+    "batch_order_sha256",
+    "degrade_sequence_sha256"
+  ],
+  "weights_equal": true
+}

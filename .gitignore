@@ -1,0 +1,24 @@
+data/
+exp/patches_192.npy
+exp/*/last.pt
+exp/samples_*/
+exp/_smoke_*/
+exp/.run.lock
+exp/pipeline.*
+exp/**/.*.tmp
+__pycache__/
+*.pyc
+/exp-published/
+
+# Local environments and report build files
+.venv/
+.env
+.env.*
+report/.build/
+report/*.aux
+report/*.log
+report/*.out
+report/*.synctex.gz
+*.tmp
+.DS_Store
+Thumbs.db

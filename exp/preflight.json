@@ -1,0 +1,37 @@
+{
+  "batch": 64,
+  "trials": [
+    {
+      "batch": 64,
+      "degrade": "bicubic",
+      "free_before_MiB": 7107.0,
+      "ms_per_step": 716.2614124972606,
+      "peak_reserved_MiB": 5600.0,
+      "free_after_MiB": 582.34375,
+      "status": "ok"
+    },
+    {
+      "batch": 64,
+      "degrade": "kaiser",
+      "free_before_MiB": 7087.0,
+      "ms_per_step": 730.7512374973157,
+      "peak_reserved_MiB": 5612.0,
+      "free_after_MiB": 580.703125,
+      "status": "ok"
+    },
+    {
+      "batch": 64,
+      "degrade": "gauss",
+      "free_before_MiB": 7087.0,
+      "ms_per_step": 726.231012493372,
+      "peak_reserved_MiB": 5620.0,
+      "free_after_MiB": 561.640625,
+      "status": "ok"
+    }
+  ],
+  "precision": "FP32",
+  "torch": "2.15.0+cu132",
+  "cuda": "13.2",
+  "device": "NVIDIA GeForce RTX 4060",
+  "min_free_MiB": 512
+}

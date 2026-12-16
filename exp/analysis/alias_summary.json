@@ -1,0 +1,74 @@
+{
+  "background": 0.5,
+  "amplitude": 0.25,
+  "hr_size": 512,
+  "lr_border": 24,
+  "scan_device": "cpu",
+  "checks": {
+    "bicubic": {
+      "constant_max_error": 0.0,
+      "observed_fold_horizontal": 0.25,
+      "observed_fold_vertical": 0.25,
+      "low_frequency_gain": [
+        1.0001503229141235,
+        1.0001503229141235
+      ]
+    },
+    "kaiser": {
+      "constant_max_error": 0.0,
+      "observed_fold_horizontal": 0.25,
+      "observed_fold_vertical": 0.25,
+      "low_frequency_gain": [
+        1.0003560781478882,
+        1.0003560781478882
+      ]
+    },
+    "gauss": {
+      "constant_max_error": 5.960464477539063e-08,
+      "observed_fold_horizontal": 0.25,
+      "observed_fold_vertical": 0.25,
+      "low_frequency_gain": [
+        0.9989509582519531,
+        0.9989507794380188
+      ]
+    }
+  },
+  "response": {
+    "bicubic": {
+      "horizontal": {
+        "rms_gain_above_nyquist": 0.789625535242831,
+        "gain_at_0_1875": 1.0239496231079102,
+        "predicted_fold_cycles_per_lr_pixel": 0.25
+      },
+      "vertical": {
+        "rms_gain_above_nyquist": 0.7896255218230146,
+        "gain_at_0_1875": 1.0239496231079102,
+        "predicted_fold_cycles_per_lr_pixel": 0.25
+      }
+    },
+    "kaiser": {
+      "horizontal": {
+        "rms_gain_above_nyquist": 0.00014509667899599183,
+        "gain_at_0_1875": 9.551873517921194e-05,
+        "predicted_fold_cycles_per_lr_pixel": 0.25
+      },
+      "vertical": {
+        "rms_gain_above_nyquist": 0.00014513233412083491,
+        "gain_at_0_1875": 9.522321488475427e-05,
+        "predicted_fold_cycles_per_lr_pixel": 0.25
+      }
+    },
+    "gauss": {
+      "horizontal": {
+        "rms_gain_above_nyquist": 0.31848068398424195,
+        "gain_at_0_1875": 0.5116982460021973,
+        "predicted_fold_cycles_per_lr_pixel": 0.25
+      },
+      "vertical": {
+        "rms_gain_above_nyquist": 0.3184806758702997,
+        "gain_at_0_1875": 0.5116980075836182,
+        "predicted_fold_cycles_per_lr_pixel": 0.25
+      }
+    }
+  }
+}

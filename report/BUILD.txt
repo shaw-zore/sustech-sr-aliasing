@@ -1,0 +1,19 @@
+采样混叠对图像超分辨率的影响
+LaTeX 源码编译说明
+
+从本目录编译 main.tex。请保持 metadata.tex 和 figures 文件夹的相对位置。
+首页的组号、成员姓名、贡献比例及仓库地址集中填写在 metadata.tex。
+贡献比例须与成员姓名顺序一致，合计 100%。填好后将 PDF 文件名中 X 改为组号。
+
+编译方法一（Tectonic）：
+  tectonic main.tex
+
+编译方法二（包含 IEEEtran、xeCJK、AMS-LaTeX、booktabs、cite、graphicx、
+stfloats 和 hyperref 的 TeX Live 或 MiKTeX）：
+  xelatex -interaction=nonstopmode -halt-on-error main.tex
+  xelatex -interaction=nonstopmode -halt-on-error main.tex
+
+源码优先使用 Windows 的 SimSun 和 SimHei。其他系统使用 TeX Live 的 Fandol 字体。
+正式报告 PDF 内已嵌入所用字形。参考文献写在 main.tex 中，无需运行 BibTeX。
+
+矢量图来自项目的 exp/analysis，生成方法见 仓库根目录的 README.md。
